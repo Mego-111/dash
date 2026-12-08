@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070b14">
+<title>Terios Dash</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700&family=Rajdhani:wght@600;700&display=swap">
+<style>
+:root{--bg:#000;--glow:#2a0838;--card:rgba(255,255,255,.045);--line:rgba(255,255,255,.09);--text:#f5f9ff;--muted:#7f93b5;--a:#ff2bd6;--b:#8b3dff;--warn:#ff2d55;--num:Rajdhani,system-ui,sans-serif}
+body.day{--bg:#e9eef7;--glow:#fff;--card:rgba(255,255,255,.8);--line:rgba(15,35,70,.12);--text:#0a1530;--muted:#52627f;--a:#c0108f;--b:#6425c9}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:radial-gradient(ellipse 70% 60% at 50% 42%,var(--glow),transparent),var(--bg);color:var(--text);font-family:Cairo,system-ui,sans-serif;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:8px;padding:10px;overflow:hidden;user-select:none}
+body.over{--glow:#6d0a1e;--a:#ff2d55;--b:#ff8a00}
+body.day.over{--glow:#ffb3c1;--a:#c9002b;--b:#d35400}
+header{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:.8rem}
+#clock{font:700 1.6rem/1 var(--num);color:var(--text);letter-spacing:.06em}
+#gps{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:2px 12px}
+main{flex:1;min-height:0;display:grid;gap:8px;grid-template-columns:1fr 2fr 1fr;grid-template-rows:repeat(2,minmax(0,1fr)) auto;grid-template-areas:"max gauge dist" "avg gauge time" "limit limit limit"}
+#stats{display:contents}
+#gauge{grid-area:gauge;position:relative;min-height:0}
+#gauge svg{position:absolute;inset:0;width:100%;height:100%}
+circle{fill:none}
+#ticks{stroke:var(--muted);stroke-width:7;opacity:.45}
+#track{stroke:var(--line);stroke-width:11;stroke-linecap:round}
+#arc{stroke:url(#grad);stroke-width:11;stroke-linecap:round;transition:stroke-dasharray .4s;filter:drop-shadow(0 0 7px var(--a))}
+stop:first-child{stop-color:var(--b)}stop:nth-child(2){stop-color:var(--a)}stop:last-child{stop-color:#ff1f3d}
+#speed{font:700 90px var(--num);fill:var(--text)}
+#unit{font-size:14px;fill:var(--a);letter-spacing:.1em}
+.card,#limit{background:var(--card);border:1px solid var(--line);border-radius:20px}
+.stat{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:var(--muted);font-size:.75rem;min-height:0}
+.stat b{font:700 2.1rem/1.1 var(--num);color:var(--text);direction:ltr}
+.s-max{grid-area:max}.s-avg{grid-area:avg}.s-dist{grid-area:dist}.s-time{grid-area:time}
+#limit{grid-area:limit;justify-self:center;width:min(100%,360px);display:flex;justify-content:space-between;align-items:center;padding:3px;color:var(--muted);border-radius:99px;direction:ltr}
+#limit b{font:700 1.7rem var(--num);color:var(--a);vertical-align:middle}
+#limit button{width:44px;height:40px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:1.3rem}
+nav{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+nav>*{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;background:var(--card);border:1px solid var(--line);border-radius:18px;color:var(--text);font:500 .72rem Cairo,system-ui,sans-serif;text-decoration:none;text-align:center}
+nav svg{width:22px;height:22px;fill:none;stroke:var(--a);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+button:active,nav a:active{transform:scale(.95)}
+@media (orientation:portrait){main{grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) 80px 80px auto;grid-template-areas:"gauge gauge" "max avg" "dist time" "limit limit"}nav{grid-template-columns:repeat(3,1fr)}}
+#nums text{font:600 11px var(--num);fill:var(--muted);text-anchor:middle;dominant-baseline:central}
+#needle{transition:transform .4s;transform-origin:110px 110px;stroke:#ff1f3d;stroke-width:4.5;stroke-linecap:round;filter:drop-shadow(0 0 5px #ff1f3d)}
+#speed{font-size:68px;font-style:italic}
+#gauge{cursor:pointer}
+body.calm #stats>*,body.calm nav,body.calm #needle,body.calm #nums,body.calm #ticks{display:none}
+body.calm main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr);grid-template-areas:"gauge"}
+body.calm #speed{font-size:96px}
+</style>
+</head>
+<body>
+<header><span id="clock">--:--</span><span id="gps" role="status"></span></header>
+<main>
+  <section id="gauge">
+    <svg viewBox="0 0 220 205" direction="ltr">
+      <defs><linearGradient id="grad" gradientUnits="userSpaceOnUse" x1="15" y1="180" x2="205" y2="40"><stop offset="0"/><stop offset=".55"/><stop offset="1"/></linearGradient></defs>
+      <circle id="ticks" cx="110" cy="110" r="82" pathLength="360" stroke-dasharray="1.2 28.8 1.2 28.8 1.2 28.8 1.2 28.8 1.2 28.8 1.2 28.8 1.2 28.8 1.2 28.8 1.2 28.8 1.2 88.8" transform="rotate(134.4 110 110)"/>
+      <circle id="track" cx="110" cy="110" r="95" pathLength="360" stroke-dasharray="270 360" transform="rotate(135 110 110)"/>
+      <circle id="arc" cx="110" cy="110" r="95" pathLength="360" stroke-dasharray="0 360" transform="rotate(135 110 110)" visibility="hidden"/>
+      <g id="nums"><text x="61.9" y="158.1">0</text><text x="42.0" y="110.0">30</text><text x="61.9" y="61.9">60</text><text x="110.0" y="42.0">90</text><text x="158.1" y="61.9">120</text><text x="178.0" y="110.0">150</text><text x="158.1" y="158.1">180</text></g>
+      <line id="needle" x1="187" y1="110" x2="206" y2="110" style="transform:rotate(135deg)"/>
+      <text id="speed" x="110" y="134" text-anchor="middle">--</text>
+      <text id="unit" x="110" y="178" text-anchor="middle" data-t="unit"></text>
+    </svg>
+  </section>
+  <section id="stats">
+    <div class="card stat s-max"><span data-t="max"></span><b id="max">0</b></div>
+    <div class="card stat s-avg"><span data-t="avg"></span><b id="avg">0</b></div>
+    <div class="card stat s-dist"><span data-t="dist"></span><b id="dist">0.0</b></div>
+    <div class="card stat s-time"><span data-t="time"></span><b id="time">0:00</b></div>
+    <div id="limit">
+      <button id="minus" aria-label="-10">−</button>
+      <div><span data-t="limit"></span> <b id="lim">100</b></div>
+      <button id="plus" aria-label="+10">+</button>
+    </div>
+  </section>
+</main>
+<nav>
+  <a href="https://www.google.com/maps" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6-7-11a7 7 0 0114 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span data-t="maps"></span></a>
+  <a href="https://music.youtube.com" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span data-t="music"></span></a>
+  <button id="lang"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span id="langt"></span></button>
+  <button id="theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/></svg><span data-t="theme"></span></button>
+  <button id="full"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span data-t="full"></span></button>
+  <button id="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 108-8 8 8 0 00-6 3M6 3v4h4"/></svg><span data-t="reset"></span></button>
+</nav>
+<script>
+const T={
+ar:{unit:"كم/س",max:"أقصى سرعة",avg:"متوسط السرعة",dist:"المسافة (كم)",time:"وقت الحركة",limit:"تنبيه عند",maps:"الخرايط",music:"الأغاني",theme:"ليل/نهار",full:"ملء الشاشة",reset:"رحلة جديدة",lang:"English",wait:"بندور على GPS…",ok:"GPS شغال",weak:"إشارة GPS ضعيفة",deny:"اسمح بالوصول للموقع",https:"لازم تفتحها من رابط https"},
+en:{unit:"km/h",max:"Top speed",avg:"Average",dist:"Distance (km)",time:"Moving time",limit:"Alert at",maps:"Maps",music:"Music",theme:"Day/Night",full:"Full screen",reset:"New trip",lang:"عربي",wait:"Searching for GPS…",ok:"GPS ready",weak:"Weak GPS signal",deny:"Allow location access",https:"Open this from an https link"}};
+const $=id=>document.getElementById(id);
+const load=()=>{try{return JSON.parse(localStorage.getItem("dash"))||{}}catch(e){return{}}};
+const s=Object.assign({lang:"ar",day:false,limit:100,max:0,dist:0,time:0},load());
+const save=()=>{try{localStorage.setItem("dash",JSON.stringify(s))}catch(e){}};
+let status="wait",speed=null,prev=null,lastFix=0,audio,lastBeep=0;
+
+function beep(){
+  if(!audio||Date.now()-lastBeep<3000)return;
+  lastBeep=Date.now();
+  const o=audio.createOscillator(),g=audio.createGain();
+  o.frequency.value=880;g.gain.value=.3;o.connect(g);g.connect(audio.destination);
+  o.start();o.stop(audio.currentTime+.25);
+}
+function draw(){
+  const t=T[s.lang];
+  document.documentElement.lang=s.lang;
+  document.documentElement.dir=s.lang==="ar"?"rtl":"ltr";
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t[e.dataset.t]);
+  $("langt").textContent=t.lang;
+  $("gps").textContent=t[status];
+  document.body.classList.toggle("day",s.day);
+  document.body.classList.toggle("calm",!!s.calm);
+  const v=speed===null?null:Math.round(speed);
+  $("speed").textContent=v===null?"--":v;
+  const len=Math.min(v||0,180)/180*270;
+  $("arc").setAttribute("stroke-dasharray",len+" 360");
+  $("arc").setAttribute("visibility",len?"visible":"hidden");
+  $("needle").style.transform="rotate("+(135+Math.min(v||0,180)*1.5)+"deg)";
+  const over=v!==null&&v>s.limit;
+  document.body.classList.toggle("over",over);
+  if(over)beep();
+  $("max").textContent=Math.round(s.max);
+  $("avg").textContent=s.time?Math.round(s.dist/s.time*3.6):0;
+  $("dist").textContent=(s.dist/1000).toFixed(1);
+  const m=Math.floor(s.time/60);
+  $("time").textContent=Math.floor(m/60)+":"+String(m%60).padStart(2,"0");
+  $("lim").textContent=s.limit;
+}
+function meters(a,b){
+  const r=Math.PI/180,x=(b.longitude-a.longitude)*r*Math.cos((a.latitude+b.latitude)/2*r),y=(b.latitude-a.latitude)*r;
+  return Math.hypot(x,y)*6371000;
+}
+function onFix(p){
+  const c=p.coords;lastFix=Date.now();
+  if(c.accuracy>50){status="weak";speed=null;prev=null;draw();return}
+  status="ok";
+  const dt=prev?(p.timestamp-prev.timestamp)/1000:0;
+  const d=prev?meters(prev.coords,c):0;
+  let ms=c.speed;
+  if(ms===null||isNaN(ms))ms=dt>0?d/dt:null;
+  speed=ms===null?null:ms*3.6;
+  if(speed!==null&&speed<3)speed=0;
+  if(speed!==null&&speed<250){
+    s.max=Math.max(s.max,speed);
+    if(speed>0&&dt>0&&dt<10){s.dist+=ms*dt;s.time+=dt}
+  }
+  prev=p;save();draw();
+}
+function onErr(e){status=e.code===1?"deny":"weak";speed=null;prev=null;draw()}
+
+$("lang").onclick=()=>{s.lang=s.lang==="ar"?"en":"ar";save();draw()};
+$("theme").onclick=()=>{s.day=!s.day;save();draw()};
+$("plus").onclick=()=>{s.limit=Math.min(180,s.limit+10);save();draw()};
+$("minus").onclick=()=>{s.limit=Math.max(20,s.limit-10);save();draw()};
+$("reset").onclick=()=>{s.max=s.dist=s.time=0;save();draw()};
+$("gauge").onclick=()=>{s.calm=!s.calm;save();draw()};
+$("full").onclick=()=>{
+  const el=document.documentElement;
+  if(document.fullscreenElement)document.exitFullscreen();
+  else if(el.requestFullscreen)el.requestFullscreen().catch(()=>{});
+};
+async function awake(){try{await navigator.wakeLock.request("screen")}catch(e){}}
+document.addEventListener("click",()=>{
+  try{audio=audio||new AudioContext();audio.resume()}catch(e){}
+  awake();
+});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){prev=null;awake()}});
+setInterval(()=>{
+  $("clock").textContent=new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+  if(lastFix&&Date.now()-lastFix>5000&&status==="ok"&&speed>0){status="weak";speed=null;prev=null}
+  draw();
+},1000);
+draw();awake();
+if("serviceWorker" in navigator&&window.isSecureContext)navigator.serviceWorker.register("sw.js").catch(()=>{});
+if(!window.isSecureContext||!navigator.geolocation){status="https";draw()}
+else navigator.geolocation.watchPosition(onFix,onErr,{enableHighAccuracy:true,maximumAge:0});
+</script>
+</body>
+</html>
