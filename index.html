@@ -46,10 +46,23 @@ button:active,nav a:active{transform:scale(.95)}
 body.calm #stats>*,body.calm nav,body.calm #needle,body.calm #nums,body.calm #ticks{display:none}
 body.calm main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr);grid-template-areas:"gauge"}
 body.calm #speed{font-size:96px}
+#row{flex:1;min-height:0;display:flex;direction:ltr;gap:8px}
+#row main{flex:1;min-width:0}
+[dir=rtl] #row main{direction:rtl}
+#mapbox{display:none;position:relative;flex:1.5;min-width:0;border:1px solid var(--line);border-radius:20px;overflow:hidden}
+#map{position:absolute;inset:0;background:var(--card);direction:ltr}
+#mapmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);pointer-events:none;z-index:500;text-align:center;padding:12px}
+#navlink{position:absolute;top:8px;right:8px;z-index:600;background:var(--bg);color:var(--text);border:1px solid var(--a);border-radius:99px;padding:6px 14px;font-size:.8rem;text-decoration:none}
+body.split #mapbox{display:block}
+body.split main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"gauge" "limit"}
+body.split #stats>.stat{display:none}
+body.split.calm main{grid-template-rows:minmax(0,1fr);grid-template-areas:"gauge"}
+@media (orientation:portrait){#row{flex-direction:column}}
 </style>
 </head>
 <body>
 <header><span id="clock">--:--</span><span id="gps" role="status"></span></header>
+<div id="row">
 <main>
   <section id="gauge">
     <svg viewBox="0 0 220 205" direction="ltr">
@@ -75,8 +88,14 @@ body.calm #speed{font-size:96px}
     </div>
   </section>
 </main>
+<aside id="mapbox">
+  <div id="map"></div>
+  <div id="mapmsg"></div>
+  <a id="navlink" href="https://www.google.com/maps" target="_blank" rel="noopener" data-t="route"></a>
+</aside>
+</div>
 <nav>
-  <a href="https://www.google.com/maps" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6-7-11a7 7 0 0114 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span data-t="maps"></span></a>
+  <button id="mapbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6-7-11a7 7 0 0114 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span data-t="maps"></span></button>
   <a href="https://music.youtube.com" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span data-t="music"></span></a>
   <button id="lang"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span id="langt"></span></button>
   <button id="theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/></svg><span data-t="theme"></span></button>
@@ -85,8 +104,8 @@ body.calm #speed{font-size:96px}
 </nav>
 <script>
 const T={
-ar:{unit:"كم/س",max:"أقصى سرعة",avg:"متوسط السرعة",dist:"المسافة (كم)",time:"وقت الحركة",limit:"تنبيه عند",maps:"الخرايط",music:"الأغاني",theme:"ليل/نهار",full:"ملء الشاشة",reset:"رحلة جديدة",lang:"English",wait:"بندور على GPS…",ok:"GPS شغال",weak:"إشارة GPS ضعيفة",deny:"اسمح بالوصول للموقع",https:"لازم تفتحها من رابط https"},
-en:{unit:"km/h",max:"Top speed",avg:"Average",dist:"Distance (km)",time:"Moving time",limit:"Alert at",maps:"Maps",music:"Music",theme:"Day/Night",full:"Full screen",reset:"New trip",lang:"عربي",wait:"Searching for GPS…",ok:"GPS ready",weak:"Weak GPS signal",deny:"Allow location access",https:"Open this from an https link"}};
+ar:{unit:"كم/س",max:"أقصى سرعة",avg:"متوسط السرعة",dist:"المسافة (كم)",time:"وقت الحركة",limit:"تنبيه عند",maps:"الخريطة",route:"ملاحة Google",mapload:"بنحمّل الخريطة…",mapfail:"الخريطة محتاجة نت",mapgps:"مستنيين مكانك…",music:"الأغاني",theme:"ليل/نهار",full:"ملء الشاشة",reset:"رحلة جديدة",lang:"English",wait:"بندور على GPS…",ok:"GPS شغال",weak:"إشارة GPS ضعيفة",deny:"اسمح بالوصول للموقع",https:"لازم تفتحها من رابط https"},
+en:{unit:"km/h",max:"Top speed",avg:"Average",dist:"Distance (km)",time:"Moving time",limit:"Alert at",maps:"Map",route:"Google navigation",mapload:"Loading map…",mapfail:"The map needs internet",mapgps:"Waiting for your location…",music:"Music",theme:"Day/Night",full:"Full screen",reset:"New trip",lang:"عربي",wait:"Searching for GPS…",ok:"GPS ready",weak:"Weak GPS signal",deny:"Allow location access",https:"Open this from an https link"}};
 const $=id=>document.getElementById(id);
 const load=()=>{try{return JSON.parse(localStorage.getItem("dash"))||{}}catch(e){return{}}};
 const s=Object.assign({lang:"ar",day:false,limit:100,max:0,dist:0,time:0},load());
@@ -109,6 +128,9 @@ function draw(){
   $("gps").textContent=t[status];
   document.body.classList.toggle("day",s.day);
   document.body.classList.toggle("calm",!!s.calm);
+  document.body.classList.toggle("split",!!s.split);
+  const msg=mapState||(here?"":"mapgps");
+  $("mapmsg").textContent=msg?t[msg]:"";
   const v=speed===null?null:Math.round(speed);
   $("speed").textContent=v===null?"--":v;
   const len=Math.min(v||0,180)/180*270;
@@ -129,10 +151,33 @@ function meters(a,b){
   const r=Math.PI/180,x=(b.longitude-a.longitude)*r*Math.cos((a.latitude+b.latitude)/2*r),y=(b.latitude-a.latitude)*r;
   return Math.hypot(x,y)*6371000;
 }
+let map,dot,here=null,mapState="",dragged=0;
+function loadMap(){
+  if(map||mapState==="mapload")return;
+  mapState="mapload";
+  const base="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/";
+  const css=document.createElement("link");css.rel="stylesheet";css.href=base+"leaflet.min.css";
+  const js=document.createElement("script");js.src=base+"leaflet.min.js";
+  js.onerror=()=>{mapState="mapfail";js.remove();css.remove();draw()};
+  js.onload=()=>{
+    map=L.map("map",{zoomControl:false}).setView([30.0444,31.2357],12);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap"}).addTo(map);
+    map.on("dragstart",()=>dragged=Date.now());
+    mapState="";moveMap();draw();
+  };
+  document.head.append(css,js);
+}
+function moveMap(){
+  if(!map||!here||!s.split)return;
+  if(!dot){dot=L.circleMarker(here,{radius:9,color:"#fff",weight:3,fillColor:"#ff2bd6",fillOpacity:1}).addTo(map);map.setView(here,16)}
+  dot.setLatLng(here);
+  if(Date.now()-dragged>10000)map.panTo(here);
+}
 function onFix(p){
   const c=p.coords;lastFix=Date.now();
   if(c.accuracy>50){status="weak";speed=null;prev=null;draw();return}
   status="ok";
+  here=[c.latitude,c.longitude];moveMap();
   const dt=prev?(p.timestamp-prev.timestamp)/1000:0;
   const d=prev?meters(prev.coords,c):0;
   let ms=c.speed;
@@ -148,6 +193,9 @@ function onFix(p){
 function onErr(e){status=e.code===1?"deny":"weak";speed=null;prev=null;draw()}
 
 $("lang").onclick=()=>{s.lang=s.lang==="ar"?"en":"ar";save();draw()};
+function showMap(){loadMap();if(map)setTimeout(()=>{map.invalidateSize();moveMap()},100)}
+$("mapbtn").onclick=()=>{s.split=!s.split;if(mapState==="mapfail")mapState="";save();if(s.split)showMap();draw()};
+window.addEventListener("online",()=>{if(s.split){mapState="";showMap()}});
 $("theme").onclick=()=>{s.day=!s.day;save();draw()};
 $("plus").onclick=()=>{s.limit=Math.min(180,s.limit+10);save();draw()};
 $("minus").onclick=()=>{s.limit=Math.max(20,s.limit-10);save();draw()};
@@ -170,6 +218,7 @@ setInterval(()=>{
   draw();
 },1000);
 draw();awake();
+if(s.split)showMap();
 if("serviceWorker" in navigator&&window.isSecureContext)navigator.serviceWorker.register("sw.js").catch(()=>{});
 if(!window.isSecureContext||!navigator.geolocation){status="https";draw()}
 else navigator.geolocation.watchPosition(onFix,onErr,{enableHighAccuracy:true,maximumAge:0});
