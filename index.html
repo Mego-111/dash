@@ -70,6 +70,33 @@ body.split main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,
 body.split #stats>.stat{display:none}
 body.split.calm main{grid-template-rows:minmax(0,1fr);grid-template-areas:"gauge"}
 @media (orientation:portrait){#row{flex-direction:column}}
+#tools{display:flex;gap:6px}
+#pick{flex:none;padding:4px 12px}
+#search{flex:1;min-width:0;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:99px;padding:4px 12px;font:inherit;font-size:16px}
+#list li[hidden]{display:none}
+#list button{padding:6px 8px;line-height:1.5}
+#now{font-size:.8rem}
+#controls button{height:36px}
+body.music{gap:6px;padding:6px}
+body.music header{display:none}
+body.music nav>*{min-height:36px;border-radius:12px}
+body.music nav span{display:none}
+body.music #player{padding:6px;gap:4px}
+@media (orientation:landscape){body.music #player{flex:1.9}}
+@media (orientation:portrait){
+  body.music #row main{flex:none;height:190px}
+  body.music #limit{display:none}
+  body.music main{grid-template-rows:minmax(0,1fr);grid-template-areas:"gauge"}
+  body.music nav{grid-template-columns:repeat(6,1fr)}
+}
+@media (orientation:landscape) and (max-height:480px){
+  body.music #now{display:none}
+  #seek{height:12px}
+  body.music #list button{padding:3px 8px}
+  body.music #controls button{height:32px}
+  body.music nav>*{min-height:32px}
+}
+body.searching nav,body.searching #now,body.searching #seek,body.searching #controls{display:none}
 </style>
 </head>
 <body>
@@ -106,7 +133,7 @@ body.split.calm main{grid-template-rows:minmax(0,1fr);grid-template-areas:"gauge
   <a id="navlink" href="https://www.google.com/maps" target="_blank" rel="noopener" data-t="route"></a>
 </aside>
 <aside id="player">
-  <label id="pick"><span data-t="pick"></span><input id="files" type="file" accept="audio/*" multiple hidden></label>
+  <div id="tools"><label id="pick"><span data-t="pick"></span><input id="files" type="file" accept="audio/*" multiple hidden></label><input id="search" type="search" autocomplete="off"></div>
   <ul id="list"></ul>
   <div id="now"></div>
   <input id="seek" type="range" min="0" max="1000" value="0" aria-label="seek">
@@ -128,8 +155,8 @@ body.split.calm main{grid-template-rows:minmax(0,1fr);grid-template-areas:"gauge
 </nav>
 <script>
 const T={
-ar:{unit:"كم/س",max:"أقصى سرعة",avg:"متوسط السرعة",dist:"المسافة (كم)",time:"وقت الحركة",limit:"تنبيه عند",maps:"الخريطة",route:"ملاحة Google",pick:"اختار أغاني من الموبايل",mapload:"بنحمّل الخريطة…",mapfail:"الخريطة محتاجة نت",mapgps:"مستنيين مكانك…",music:"الأغاني",theme:"ليل/نهار",full:"ملء الشاشة",reset:"رحلة جديدة",lang:"English",wait:"بندور على GPS…",ok:"GPS شغال",weak:"إشارة GPS ضعيفة",deny:"اسمح بالوصول للموقع",https:"لازم تفتحها من رابط https"},
-en:{unit:"km/h",max:"Top speed",avg:"Average",dist:"Distance (km)",time:"Moving time",limit:"Alert at",maps:"Map",route:"Google navigation",pick:"Choose songs from phone",mapload:"Loading map…",mapfail:"The map needs internet",mapgps:"Waiting for your location…",music:"Music",theme:"Day/Night",full:"Full screen",reset:"New trip",lang:"عربي",wait:"Searching for GPS…",ok:"GPS ready",weak:"Weak GPS signal",deny:"Allow location access",https:"Open this from an https link"}};
+ar:{unit:"كم/س",max:"أقصى سرعة",avg:"متوسط السرعة",dist:"المسافة (كم)",time:"وقت الحركة",limit:"تنبيه عند",maps:"الخريطة",route:"ملاحة Google",pick:"اختار أغاني",search:"دوّر على أغنية",mapload:"بنحمّل الخريطة…",mapfail:"الخريطة محتاجة نت",mapgps:"مستنيين مكانك…",music:"الأغاني",theme:"ليل/نهار",full:"ملء الشاشة",reset:"رحلة جديدة",lang:"English",wait:"بندور على GPS…",ok:"GPS شغال",weak:"إشارة GPS ضعيفة",deny:"اسمح بالوصول للموقع",https:"لازم تفتحها من رابط https"},
+en:{unit:"km/h",max:"Top speed",avg:"Average",dist:"Distance (km)",time:"Moving time",limit:"Alert at",maps:"Map",route:"Google navigation",pick:"Add songs",search:"Search songs",mapload:"Loading map…",mapfail:"The map needs internet",mapgps:"Waiting for your location…",music:"Music",theme:"Day/Night",full:"Full screen",reset:"New trip",lang:"عربي",wait:"Searching for GPS…",ok:"GPS ready",weak:"Weak GPS signal",deny:"Allow location access",https:"Open this from an https link"}};
 const $=id=>document.getElementById(id);
 const load=()=>{try{return JSON.parse(localStorage.getItem("dash"))||{}}catch(e){return{}}};
 const s=Object.assign({lang:"ar",day:false,limit:100,max:0,dist:0,time:0},load());
@@ -149,6 +176,7 @@ function draw(){
   document.documentElement.dir=s.lang==="ar"?"rtl":"ltr";
   document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t[e.dataset.t]);
   $("langt").textContent=t.lang;
+  $("search").placeholder=t.search;
   $("gps").textContent=t[status];
   document.body.classList.toggle("day",s.day);
   document.body.classList.toggle("calm",!!s.calm);
@@ -237,13 +265,22 @@ function start(i){
 }
 $("files").onchange=e=>{
   if(!e.target.files.length)return;
-  songs=[...e.target.files];
+  songs=[...e.target.files].sort((a,b)=>a.name.localeCompare(b.name,["ar","en"],{numeric:true,sensitivity:"base"}));
+  $("search").value="";
   $("list").replaceChildren(...songs.map((f,i)=>{
     const li=document.createElement("li"),b=document.createElement("button");
     b.textContent=f.name.replace(/\.[^.]+$/,"");b.onclick=()=>start(i);li.append(b);return li;
   }));
   start(0);
 };
+const plain=x=>x.toLowerCase().replace(/[\u064B-\u0652\u0640]/g,"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي");
+$("search").oninput=()=>{
+  const q=plain($("search").value.trim());
+  [...$("list").children].forEach((li,i)=>li.hidden=!plain(songs[i].name).includes(q));
+  $("list").scrollTop=0;
+};
+$("search").onfocus=()=>document.body.classList.add("searching");
+$("search").onblur=()=>setTimeout(()=>document.body.classList.remove("searching"),200);
 $("play").onclick=()=>{
   if(!player.src)start(0);
   else if(player.paused)player.play().catch(()=>{});
